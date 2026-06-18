@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบประเมินความพึงพอใจการอบรม</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-800">
+
+    <nav class="bg-indigo-600 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <span class="text-xl font-bold tracking-wide" id="nav-course-title">ระบบประเมินความพึงพอใจ</span>
+            </div>
+            <div class="space-x-2">
+                <button onclick="switchView('form')" id="btn-form" class="px-4 py-2 rounded-lg bg-indigo-700 text-white font-medium shadow-sm transition">หน้าแบบประเมิน</button>
+                <button onclick="switchView('admin')" id="btn-admin" class="px-4 py-2 rounded-lg text-indigo-100 hover:bg-indigo-700 font-medium transition">ระบบหลังบ้าน (Admin)</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+
+        <div id="view-form" class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+            <div class="bg-gradient-to-r from-indigo-500 to-purple-600 p-8 text-white text-center">
+                <h1 class="text-2xl md:text-3xl font-bold mb-2" id="form-header-title">แบบประเมินความพึงพอใจในการอบรม</h1>
+                <p class="text-indigo-100 text-sm md:text-base" id="form-header-date">วันที่อบรม: -</p>
+            </div>
+
+            <form id="evaluation-form" class="p-6 md:p-8 space-y-8" onsubmit="submitForm(event)">
+                <div id="form-questions" class="space-y-8"></div>
+                <div class="pt-4 border-t border-gray-100 text-center">
+                    <button type="submit" class="w-full md:w-auto px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-lg transition transform hover:-translate-y-0.5">
+                        ส่งแบบประเมินความพึงพอใจ
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div id="view-admin" class="hidden space-y-8">
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-2xl shadow-md border border-gray-100">
+                    <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                        <span class="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">⚙️</span> ตั้งค่าหลักสูตร
+                    </h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อหลักสูตร</label>
+                            <input type="text" id="input-course-name" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm" value="การปฏิบัติงานบนที่สูง สำหรับผู้ปฏิบัติงาน รุ่น 1">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">วันที่อบรม</label>
+                            <input type="date" id="input-course-date" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm" value="2026-03-19">
+                        </div>
+                        <button onclick="saveCourseSettings()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition shadow-sm">อัปเดตข้อมูลหลักสูตร</button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-md border border-gray-100 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
+                            <span class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">🔗</span> ลิงก์ & QR Code
+                        </h3>
+                        <p class="text-xs text-gray-500 mb-3">แชร์ลิงก์หรือให้ผู้เข้าอบรมสแกน QR Code เพื่อทำแบบประเมิน</p>
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" id="input-form-url" readonly class="flex-1 px-3 py-1.5 bg-gray-50 border border-gray-200 text-xs rounded-lg text-gray-600 select-all">
+                            <button onclick="copyFormUrl()" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-xs font-semibold rounded-lg text-gray-700 border border-gray-200 transition">คัดลอก</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-center bg-gray-50 p-2 rounded-xl border border-dashed border-gray-200 h-28">
+                        <div id="qrcode"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-md border border-gray-100 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-2 flex items-center gap-2">
+                            <span class="p-1.5 bg-purple-50 text-purple-600 rounded-lg">📊</span> สรุปจำนวนผู้ตอบ
+                        </h3>
+                        <div class="mt-4 text-center">
+                            <span class="text-5xl font-black text-indigo-600" id="stat-respondents-count">0</span>
+                            <span class="text-gray-500 ml-2 text-sm">คน</span>
+                        </div>
+                    </div>
+                    <div class="space-y-2 mt-4">
+                        <button onclick="exportToExcel()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg transition shadow-sm flex items-center justify-center gap-2">
+                            📥 ดาวน์โหลดไฟล์ Excel (.xlsx)
+                        </button>
+                        <button onclick="clearAllData()" class="w-full py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium rounded-lg transition flex items-center justify-center gap-1">
+                            🗑️ ล้างข้อมูลผู้ตอบทั้งหมดให้เป็น 0
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-md border border-gray-100">
+                <h3 class="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
+                    <span class="p-1.5 bg-amber-50 text-amber-600 rounded-lg">🎨</span> Dashboard ภาพรวมผลคะแนนแยกตามหัวข้อหลัก
+                </h3>
+                <div class="h-64 md:h-80 w-full relative">
+                    <canvas id="dashboardChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
+                <div class="p-6 border-b border-gray-100 bg-gray-50 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900">ตารางสรุปผลคะแนนเฉลี่ยภาพรวม</h3>
+                        <p class="text-xs text-gray-500 mt-1">แบ่งตามรายข้อและส่วนประเมินผลตามโครงสร้างแบบฟอร์ม</p>
+                    </div>
+                    <div class="text-xs grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-2 rounded-xl border border-gray-200">
+                        <div class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded border border-emerald-100 font-medium">3.51-4.00 ดีมาก</div>
+                        <div class="px-2 py-1 bg-blue-50 text-blue-700 rounded border border-blue-100 font-medium">2.51-3.50 ดี</div>
+                        <div class="px-2 py-1 bg-amber-50 text-amber-700 rounded border border-amber-100 font-medium">1.51-2.50 พอใช้</div>
+                        <div class="px-2 py-1 bg-rose-50 text-rose-700 rounded border border-rose-100 font-medium">1.00-1.50 ปรับปรุง</div>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[700px]">
+                        <thead>
+                            <tr class="bg-indigo-50 text-indigo-900 font-bold text-sm border-b border-indigo-100">
+                                <th class="p-3 w-32 text-center">Section</th>
+                                <th class="p-3 w-16 text-center">ลำดับที่</th>
+                                <th class="p-3">รายการประเมินความพึงพอใจ</th>
+                                <th class="p-3 w-28 text-center">จำนวนผู้ประเมิน</th>
+                                <th class="p-3 w-28 text-center">ค่าเฉลี่ย</th>
+                                <th class="p-3 w-32 text-center">แปลความหมาย</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body" class="text-sm divide-y divide-gray-100"></tbody>
+                        <tfoot>
+                            <tr id="summary-table-footer" class="bg-indigo-600 text-white font-bold text-sm"></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-gray-100 p-4 rounded-xl border border-gray-200 flex justify-between items-center text-xs text-gray-500">
+                <span>🔧 เครื่องมือสำหรับทดสอบระบบหลังบ้าน:</span>
+                <button onclick="loadMockData()" class="px-3 py-1 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-sm text-gray-700 font-medium transition">
+                    🔄 โหลดข้อมูลทดสอบ 16 คน (ตามรูปภาพตัวอย่าง)
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="mt-20 border-t border-gray-200 bg-white py-6 text-center text-xs text-gray-400">
+        &copy; 2026 ระบบประเมินผลออนไลน์พัฒนาเพื่อใช้งานบน GitHub Pages
+    </footer>
+
+    <script>
+        const sectionsConfig = [
+            {
+                id: 'sec1', title: 'หลักสูตร', color: 'bg-emerald-50 text-emerald-800 border-emerald-100',
+                items: [
+                    'หลักสูตรตรงกับความสนใจของท่าน',
+                    'เนื้อหาการอบรมสอดคล้องกับวัตถุประสงค์ของหลักสูตร',
+                    'เอกสารหรือสื่อประกอบสอดคล้องกับวัตถุประสงค์ของหลักสูตร',
+                    'ท่านสามารถนำความรู้ที่ได้ไปใช้ประโยชน์ต่อตนเองและหน่วยงาน',
+                    'ความรู้ความเข้าใจที่ท่านได้รับหลังจบการอบรม',
+                    'เวลาที่ใช้ในการอบรม'
+                ]
+            },
+            {
+                id: 'sec2', title: 'วิทยากร', color: 'bg-rose-50 text-rose-800 border-rose-100',
+                items: [
+                    'มีความรู้และประสบการณ์ตรงกับหลักสูตรที่สอน',
+                    'มีเทคนิคและวิธีการฝึกอบรมที่น่าสนใจ เข้าใจง่าย ก่อเกิดการเรียนรู้',
+                    'มีการอธิบายและยกตัวอย่างได้ชัดเจน',
+                    'ลำดับการบรรยายเนื้อหาเข้าใจง่าย ต่อเนื่อง',
+                    'วิทยากรมีการตอบข้อซักถามได้ตรงประเด็น',
+                    'การรักษาเวลาของวิทยากร'
+                ]
+            },
+            {
+                id: 'sec3', title: 'สถานที่', color: 'bg-amber-50 text-amber-800 border-amber-100',
+                items: [
+                    'ความพร้อมของสถานที่อบรมและสภาแวดล้อมโดยรอบ',
+                    'ความพร้อมของอุปกรณ์โสตทัศนูปกรณ์ เช่น ไมโครโฟน ลำโพง จอภาพ',
+                    'ความพึงพอใจต่ออาหาร',
+                    'ความพึงพอใจต่อของว่างและเครื่องดื่ม'
+                ]
+            },
+            {
+                id: 'sec4', title: 'หน่วยงาน HRD', color: 'bg-blue-50 text-blue-800 border-blue-100',
+                items: [
+                    'การติดต่อประสานงานก่อนเข้ารับการฝึกอบรม',
+                    'การบริการและการอำนวยความสะดวก'
+                ]
+            }
+        ];
+
+        let appData = {
+            courseName: 'การปฏิบัติงานบนที่สูง สำหรับผู้ปฏิบัติงาน รุ่น 1',
+            courseDate: '2026-03-19',
+            responses: [] 
+        };
+        
+        let chartInstance = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDataFromStorage();
+            initSettingsUI();
+            generateFormFields();
+            updateFormTitles();
+            renderAdminDashboard();
+            generateQrCode();
+            document.getElementById('input-form-url').value = window.location.href.split('#')[0];
+        });
+
+        function loadDataFromStorage() {
+            const saved = localStorage.getItem('satisfaction_survey_db');
+            if (saved) {
+                try { appData = JSON.parse(saved); } catch(e) { console.error(e); }
+            }
+        }
+
+        function saveDataToStorage() {
+            localStorage.setItem('satisfaction_survey_db', JSON.stringify(appData));
+        }
+
+        function initSettingsUI() {
+            document.getElementById('input-course-name').value = appData.courseName;
+            document.getElementById('input-course-date').value = appData.courseDate;
+        }
+
+        function updateFormTitles() {
+            const dateObj = new Date(appData.courseDate);
+            const formattedDate = dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+            document.getElementById('nav-course-title').innerText = appData.courseName;
+            document.getElementById('form-header-title').innerText = `แบบประเมินความพึงพอใจ`;
+            document.getElementById('form-header-date').innerText = `หลักสูตร: ${appData.courseName} | วันที่อบรม: ${formattedDate}`;
+        }
+
+        function saveCourseSettings() {
+            appData.courseName = document.getElementById('input-course-name').value;
+            appData.courseDate = document.getElementById('input-course-date').value;
+            saveDataToStorage();
+            updateFormTitles();
+            renderAdminDashboard();
+            alert('บันทึกการตั้งค่าหลักสูตรเรียบร้อยแล้ว!');
+        }
+
+        function switchView(view) {
+            const formView = document.getElementById('view-form');
+            const adminView = document.getElementById('view-admin');
+            const btnForm = document.getElementById('btn-form');
+            const btnAdmin = document.getElementById('btn-admin');
+
+            if (view === 'form') {
+                formView.classList.remove('hidden');
+                adminView.classList.add('hidden');
+                btnForm.className = "px-4 py-2 rounded-lg bg-indigo-700 text-white font-medium shadow-sm transition";
+                btnAdmin.className = "px-4 py-2 rounded-lg text-indigo-100 hover:bg-indigo-700 font-medium transition";
+            } else {
+                formView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                btnForm.className = "px-4 py-2 rounded-lg text-indigo-100 hover:bg-indigo-700 font-medium transition";
+                btnAdmin.className = "px-4 py-2 rounded-lg bg-indigo-700 text-white font-medium shadow-sm transition";
+                renderAdminDashboard();
+            }
+        }
+
+        // ⚠️ ปรับแต่งจุดนี้: แสดงแค่หัวข้อหลักพร้อมเกณฑ์อธิบาย และเปลี่ยนปุ่มคะแนนเป็นเลข 4 3 2 1 ล้วนๆ
+        function generateFormFields() {
+            const container = document.getElementById('form-questions');
+            container.innerHTML = '';
+
+            sectionsConfig.forEach((sec) => {
+                const sectionBlock = document.createElement('div');
+                sectionBlock.className = "bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm";
+                
+                let headerColorClass = 'bg-gray-50 text-gray-800';
+                if (sec.id === 'sec1') headerColorClass = 'bg-emerald-50 text-emerald-900 border-b border-emerald-100';
+                if (sec.id === 'sec2') headerColorClass = 'bg-rose-50 text-rose-900 border-b border-rose-100';
+                if (sec.id === 'sec3') headerColorClass = 'bg-amber-50 text-amber-900 border-b border-amber-100';
+                if (sec.id === 'sec4') headerColorClass = 'bg-blue-50 text-blue-900 border-b border-blue-100';
+
+                sectionBlock.innerHTML = `
+                    <div class="px-5 py-3.5 font-bold text-base flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 ${headerColorClass}">
+                        <span>หมวด: ${sec.title}</span>
+                        <span class="text-xs font-normal text-gray-500 bg-white/60 px-2 py-0.5 rounded border border-black/5">เกณฑ์คะแนน: 4=ดีมาก, 3=ดี, 2=พอใช้, 1=ปรับปรุง</span>
+                    </div>
+                    <div class="p-2 md:p-4 divide-y divide-gray-100" id="fields-${sec.id}"></div>
+                `;
+                container.appendChild(sectionBlock);
+
+                const listContainer = document.getElementById(`fields-${sec.id}`);
+                sec.items.forEach((itemText, iIdx) => {
+                    const row = document.createElement('div');
+                    row.className = "py-4 px-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-gray-50/50 transition rounded-lg";
+                    row.innerHTML = `
+                        <div class="text-sm font-medium text-gray-800 sm:flex-1">
+                            <span class="inline-block text-gray-400 w-6 font-bold text-xs">${iIdx + 1}.</span> ${itemText}
+                        </div>
+                        <div class="flex items-center gap-3 sm:flex-initial justify-end">
+                            ${[4, 3, 2, 1].map(score => `
+                                <label class="flex items-center gap-1.5 cursor-pointer px-4 py-2 w-16 justify-center rounded-lg border border-gray-200 bg-gray-50 hover:bg-indigo-50 hover:border-indigo-200 transition font-mono font-bold text-sm text-gray-700">
+                                    <input type="radio" required name="score_${sec.id}_${iIdx}" value="${score}" class="w-4 h-4 text-indigo-600 border-gray-300 focus:ring-indigo-500">
+                                    <span>${score}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                    `;
+                    listContainer.appendChild(row);
+                });
+            });
+        }
+
+        function submitForm(event) {
+            event.preventDefault();
+            const newResponse = { timestamp: new Date().toISOString(), scores: {} };
+            let valid = true;
+
+            sectionsConfig.forEach(sec => {
+                sec.items.forEach((_, iIdx) => {
+                    const key = `score_${sec.id}_${iIdx}`;
+                    const radios = document.getElementsByName(key);
+                    let selectedValue = null;
+                    for (const radio of radios) {
+                        if (radio.checked) { selectedValue = parseInt(radio.value); break; }
+                    }
+                    if (selectedValue === null) valid = false;
+                    else newResponse.scores[`${sec.id}_${iIdx}`] = selectedValue;
+                });
+            });
+
+            if (!valid) { alert('กรุณาเลือกคะแนนประเมินให้ครบถ้วนทุกข้อ'); return; }
+
+            appData.responses.push(newResponse);
+            saveDataToStorage();
+            alert('ส่งแบบประเมินความพึงพอใจเรียบร้อยแล้ว ขอบคุณครับ!');
+            document.getElementById('evaluation-form').reset();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function interpretScore(mean) {
+            if (mean === 0) return { text: '-', class: 'bg-gray-50 text-gray-400 border-gray-200' };
+            if (mean >= 3.51) return { text: 'ดีมาก', class: 'bg-emerald-50 text-emerald-700 border-emerald-100' };
+            if (mean >= 2.51) return { text: 'ดี', class: 'bg-blue-50 text-blue-700 border-blue-100' };
+            if (mean >= 1.51) return { text: 'พอใช้', class: 'bg-amber-50 text-amber-700 border-amber-100' };
+            return { text: 'ปรับปรุง', class: 'bg-rose-50 text-rose-700 border-rose-100' };
+        }
+
+        function renderAdminDashboard() {
+            const count = appData.responses.length;
+            document.getElementById('stat-respondents-count').innerText = count;
+
+            const itemSummaries = {};
+            const sectionSums = {};
+            const sectionCounts = {};
+
+            sectionsConfig.forEach(sec => {
+                sectionSums[sec.id] = 0;
+                sectionCounts[sec.id] = 0;
+                sec.items.forEach((_, iIdx) => {
+                    itemSummaries[`${sec.id}_${iIdx}`] = { sum: 0, count: 0 };
+                });
+            });
+
+            appData.responses.forEach(resp => {
+                Object.keys(resp.scores).forEach(key => {
+                    if (itemSummaries[key] !== undefined) {
+                        const val = resp.scores[key];
+                        itemSummaries[key].sum += val;
+                        itemSummaries[key].count += 1;
+
+                        const secId = key.split('_')[0];
+                        sectionSums[secId] += val;
+                        sectionCounts[secId] += 1;
+                    }
+                });
+            });
+
+            const tableBody = document.getElementById('summary-table-body');
+            tableBody.innerHTML = '';
+
+            let grandTotalSum = 0;
+            let grandTotalCount = 0;
+
+            sectionsConfig.forEach(sec => {
+                sec.items.forEach((itemText, iIdx) => {
+                    const key = `${sec.id}_${iIdx}`;
+                    const itemData = itemSummaries[key];
+                    const avg = itemData.count > 0 ? (itemData.sum / itemData.count) : 0;
+                    
+                    grandTotalSum += itemData.sum;
+                    grandTotalCount += itemData.count;
+
+                    const interpretation = interpretScore(count > 0 ? avg : 0);
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50/70 transition";
+                    
+                    let sectionTd = '';
+                    if (iIdx === 0) {
+                        sectionTd = `<td class="p-3 font-bold text-center border-r border-gray-100 align-middle text-gray-700 ${sec.color}" rowspan="${sec.items.length}">${sec.title}</td>`;
+                    }
+
+                    tr.innerHTML = `
+                        ${sectionTd}
+                        <td class="p-3 text-center text-gray-400 font-mono">${iIdx + 1}</td>
+                        <td class="p-3 text-gray-700">${itemText}</td>
+                        <td class="p-3 text-center text-gray-500 font-medium">${count}</td>
+                        <td class="p-3 text-center font-bold text-indigo-600 font-mono">${count > 0 ? avg.toFixed(2) : '0.00'}</td>
+                        <td class="p-3 text-center">
+                            <span class="px-2.5 py-1 text-xs font-semibold rounded-full border ${interpretation.class}">
+                                ${interpretation.text}
+                            </span>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            });
+
+            const grandAvg = grandTotalCount > 0 ? (grandTotalSum / grandTotalCount) : 0;
+            const grandInterpretation = interpretScore(count > 0 ? grandAvg : 0);
+            const tableFooter = document.getElementById('summary-table-footer');
+            tableFooter.innerHTML = `
+                <td class="p-3.5 text-center" colspan="3">รวมภาพรวมทั้งหมด</td>
+                <td class="p-3.5 text-center font-mono">${count}</td>
+                <td class="p-3.5 text-center font-mono text-base font-black">${count > 0 ? grandAvg.toFixed(2) : '0.00'}</td>
+                <td class="p-3.5 text-center">
+                    <span class="bg-white/20 backdrop-blur-sm text-white px-3 py-1 rounded-full text-xs font-bold border border-white/30">
+                        ${grandInterpretation.text}
+                    </span>
+                </td>
+            `;
+
+            renderChart(sectionSums, sectionCounts);
+        }
+
+        function renderChart(sums, counts) {
+            const ctx = document.getElementById('dashboardChart').getContext('2d');
+            const labels = sectionsConfig.map(s => s.title);
+            const chartData = sectionsConfig.map(s => {
+                return counts[s.id] > 0 ? parseFloat((sums[s.id] / counts[s.id]).toFixed(2)) : 0;
+            });
+
+            if (chartInstance) { chartInstance.destroy(); }
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'คะแนนเฉลี่ยความพึงพอใจสุทธิ',
+                        data: chartData,
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.75)', 'rgba(244, 63, 94, 0.75)',
+                            'rgba(245, 158, 11, 0.75)', 'rgba(59, 130, 246, 0.75)'
+                        ],
+                        borderColor: [
+                            'rgb(16, 185, 129)', 'rgb(244, 63, 94)',
+                            'rgb(245, 158, 11)', 'rgb(59, 130, 246)'
+                        ],
+                        borderWidth: 1.5, borderRadius: 8, barThickness: 45
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, max: 4.0, min: 0, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+
+        function generateQrCode() {
+            const url = window.location.href.split('#')[0];
+            const qrcodeContainer = document.getElementById("qrcode");
+            qrcodeContainer.innerHTML = '';
+            new QRCode(qrcodeContainer, {
+                text: url, width: 96, height: 96,
+                colorDark : "#312e81", colorLight : "#f9fafb", correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+
+        function copyFormUrl() {
+            const copyText = document.getElementById("input-form-url");
+            copyText.select();
+            navigator.clipboard.writeText(copyText.value);
+            alert("คัดลอกลิงก์เรียบร้อยแล้ว: " + copyText.value);
+        }
+
+        function clearAllData() {
+            if (confirm('คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลทั้งหมดเป็น 0?')) {
+                appData.responses = [];
+                saveDataToStorage();
+                renderAdminDashboard();
+            }
+        }
+
+        function loadMockData() {
+            const mockResponses = [];
+            for (let i = 0; i < 16; i++) {
+                const resp = {
+                    timestamp: new Date(2026, 2, 19, 10, 15 + i, 0).toISOString(),
+                    scores: {
+                        'sec1_0': i < 12 ? 4 : 3, 'sec1_1': i < 11 ? 4 : 3, 'sec1_2': i < 11 ? 4 : 3,
+                        'sec1_3': i < 13 ? 4 : 3, 'sec1_4': i < 11 ? 4 : 3, 'sec1_5': i < 10 ? 4 : 3,
+                        'sec2_0': i < 11 ? 4 : 3, 'sec2_1': i < 12 ? 4 : 3, 'sec2_2': i < 13 ? 4 : 3,
+                        'sec2_3': i < 14 ? 4 : 3, 'sec2_4': i < 12 ? 4 : 3, 'sec2_5': i < 12 ? 4 : 3,
+                        'sec3_0': i < 10 ? 4 : (i < 15 ? 3 : 2), 'sec3_1': i < 11 ? 4 : 3, 'sec3_2': i < 10 ? 4 : 3, 'sec3_3': i < 10 ? 4 : 3,
+                        'sec4_0': i < 10 ? 4 : (i < 15 ? 3 : 2), 'sec4_1': i < 10 ? 4 : 3
+                    }
+                };
+                mockResponses.push(resp);
+            }
+            appData.responses = mockResponses;
+            saveDataToStorage();
+            renderAdminDashboard();
+            alert('โหลดข้อมูลจำลอง 16 คนสำเร็จ คะแนนจะตรงตามตารางสรุปผลของคุณทันที!');
+        }
+
+        function exportToExcel() {
+            if (appData.responses.length === 0) { alert('ยังไม่มีข้อมูลให้ดาวน์โหลด'); return; }
+            const summaryRows = [
+                ['แบบสรุปผลการประเมินความพึงพอใจในการอบรม'],
+                [`หลักสูตร: ${appData.courseName}`], [`วันที่อบรม: ${appData.courseDate}`], [],
+                ['หมวดหมู่', 'ลำดับ', 'หัวข้อการประเมิน', 'จำนวนผู้ประเมิน', 'คะแนนเฉลี่ย', 'เกณฑ์การประเมิน']
+            ];
+
+            const itemSummaries = {};
+            sectionsConfig.forEach(sec => {
+                sec.items.forEach((_, iIdx) => { itemSummaries[`${sec.id}_${iIdx}`] = { sum: 0, count: 0 }; });
+            });
+
+            appData.responses.forEach(resp => {
+                Object.keys(resp.scores).forEach(key => {
+                    if (itemSummaries[key]) { itemSummaries[key].sum += resp.scores[key]; itemSummaries[key].count += 1; }
+                });
+            });
+
+            let grandTotalSum = 0, grandTotalCount = 0;
+            sectionsConfig.forEach(sec => {
+                sec.items.forEach((itemText, iIdx) => {
+                    const key = `${sec.id}_${iIdx}`;
+                    const s = itemSummaries[key];
+                    const avg = s.count > 0 ? parseFloat((s.sum / s.count).toFixed(2)) : 0;
+                    grandTotalSum += s.sum; grandTotalCount += s.count;
+                    summaryRows.push([sec.title, iIdx + 1, itemText, appData.responses.length, avg, interpretScore(avg).text]);
+                });
+            });
+
+            const grandAvg = grandTotalCount > 0 ? parseFloat((grandTotalSum / grandTotalCount).toFixed(2)) : 0;
+            summaryRows.push([], ['ภาพรวมหลักสูตรสุทธิ', '', 'สรุปผลคะแนนเฉลี่ยทั้งโครงการ', appData.responses.length, grandAvg, interpretScore(grandAvg).text]);
+
+            const wb = XLSX.utils.book_new();
+            const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+            XLSX.utils.book_append_sheet(wb, wsSummary, "สรุปผลภาพรวม");
+            XLSX.writeFile(wb, `ผลการประเมิน_${appData.courseName.replace(/ /g, '_')}.xlsx`);
+        }
+    </script>
+</body>
+</html>
